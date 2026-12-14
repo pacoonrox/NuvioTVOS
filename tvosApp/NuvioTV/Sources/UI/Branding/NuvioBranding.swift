@@ -91,30 +91,37 @@ enum NuvioAppIcon: String, CaseIterable, Identifiable {
 /// switch. The launch screen itself shows only the splash background colour.
 struct LaunchSplashOverlay: View {
     @State private var visible = true
-    /// Read once: the splash belongs to this launch.
-    private let nuvioBranding = NuvioBranding.isOn
-
-    private static let banner: UIImage? = {
-        guard let path = Bundle.main.path(forResource: "NuvioLaunchBanner", ofType: "png") else { return nil }
-        return UIImage(contentsOfFile: path)
-    }()
 
     var body: some View {
         if visible {
-            Group {
-                if nuvioBranding, let banner = Self.banner {
-                    Image(uiImage: banner)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                } else {
-                    // The app's own launch screen: the wordmark fitted to
-                    // the screen on the splash background.
-                    ZStack {
-                        Color("SplashScreenBackground")
-                        Image("SplashScreenLegacy")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                    }
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.04, green: 0.045, blue: 0.065),
+                        Color(red: 0.02, green: 0.022, blue: 0.032),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                HStack(spacing: 18) {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 1.0, green: 0.62, blue: 0.04),
+                                    Color(red: 1.0, green: 0.37, blue: 0.23),
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 24, height: 24)
+                        .shadow(color: Color(red: 1.0, green: 0.62, blue: 0.04).opacity(0.65), radius: 18)
+
+                    Text("Cineby")
+                        .font(.system(size: 68, weight: .bold, design: .rounded))
+                        .tracking(-1.5)
+                        .foregroundStyle(.white)
                 }
             }
             .ignoresSafeArea()
@@ -122,8 +129,8 @@ struct LaunchSplashOverlay: View {
             .accessibilityHidden(true)
             .transition(.opacity)
             .task {
-                try? await Task.sleep(for: .seconds(1.2))
-                withAnimation(.easeOut(duration: 0.35)) { visible = false }
+                try? await Task.sleep(for: .milliseconds(750))
+                withAnimation(.easeOut(duration: 0.3)) { visible = false }
             }
         }
     }

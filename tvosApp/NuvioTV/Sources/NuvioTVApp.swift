@@ -1083,49 +1083,11 @@ struct ContentView: View {
             setupPictureInPicture()
             guard !resolvedInitialScreen else { return }
             resolvedInitialScreen = true
-            // Skip the login gate if a session was restored or the user has
-            // previously chosen to continue without an account.
-            if !authManager.shouldShowLoginGate {
-                // Auto-select-last-profile (Settings → Profile) skips the
-                // who's-watching stop on launch; navigation is otherwise
-                // driven only by an explicit pick via `profileChosen`.
-                // Choose Profile on Return keeps the stop: tvOS often closes
-                // Nuvio while it is in the background, so coming back is
-                // often a fresh launch.
-                // Asked before Remember Last Profile is read, so a launch
-                // always uses up the return an external player left.
-                let asksOnReturn = Self.asksWhoIsWatchingOnReturn()
-                let autoSelectLast = Self.remembersLastProfile && !asksOnReturn
-                // Signed in with the startup pull still running, so real
-                // profiles are expected to land shortly and the local
-                // placeholder must not be mistaken for the account.
-                let awaitingRealProfiles = authManager.isAuthenticated
-                    && AuthConfig.isConfigured
-                    && syncManager.isPullingAccountProfiles
-                if awaitingRealProfiles, hasOnlyLocalGuestPlaceholder {
-                    // Nothing real to show or enter yet — a restored Keychain
-                    // session can outlive missing/corrupt local profile data.
-                    // Gate that startup pull exactly like a fresh login instead
-                    // of auto-entering the local Guest.
-                    awaitingPostLoginSync = true
-                    enterMainAfterPostLoginSync = autoSelectLast
-                    activeScreen = .profileSelection
-                } else if autoSelectLast,
-                          let activeProfile = profileViewModel.activeProfile,
-                          !activeProfile.isPinProtected,
-                          !(awaitingRealProfiles && isGuestPlaceholder(activeProfile)) {
-                    beginProfileGate()
-                    activeScreen = .main
-                    resumePendingDeepLinkIfPossible()
-                } else {
-                    // Profiles are already on disk, so the picker can be shown
-                    // right away and refreshes itself when the pull lands. This
-                    // is the ordinary cold launch: waiting behind the sync
-                    // screen every time taught nothing the picker didn't
-                    // already know.
-                    activeScreen = .profileSelection
-                }
-            }
+            // Single-account mode: launch directly into Home with the local profile,
+            // skipping login and "Who's Watching?" profile selection screens.
+            beginProfileGate()
+            activeScreen = .main
+            resumePendingDeepLinkIfPossible()
         }
         .onReceive(authManager.$authState.receive(on: RunLoop.main)) { state in
             let wasAuthenticated = previousAuthState?.isAuthenticated == true
@@ -5749,18 +5711,18 @@ private struct TVMainTabSettings: Equatable {
             amoled: defaults.object(forKey: SettingsKey.amoled) as? Bool ?? false,
             bodyColor: defaults.string(forKey: SettingsKey.bodyColor) ?? SettingsBackground.charcoal.rawValue,
             discoverLocation: defaults.string(forKey: SettingsKey.discoverLocation) ?? "Search",
-            showCalendarTab: defaults.object(forKey: SettingsKey.showCalendarTab) as? Bool ?? true,
+            showCalendarTab: defaults.object(forKey: SettingsKey.showCalendarTab) as? Bool ?? false,
             showSurpriseMeTab: defaults.object(forKey: SettingsKey.showSurpriseMeTab) as? Bool ?? false,
             useTopNavigation: defaults.object(forKey: SettingsKey.useTopNavigation) as? Bool ?? true,
             useNuvioRail: defaults.object(forKey: SettingsKey.useNuvioRail) as? Bool ?? false,
             doubleBackToExit: defaults.object(forKey: SettingsKey.doubleBackToExit) as? Bool ?? false,
-            showWatchPartyTab: defaults.object(forKey: SettingsKey.showWatchPartyTab) as? Bool ?? true,
+            showWatchPartyTab: defaults.object(forKey: SettingsKey.showWatchPartyTab) as? Bool ?? false,
             nativeIPTVEnabled: defaults.object(forKey: SettingsKey.nativeIPTVEnabled) as? Bool ?? false,
             searchStyle: defaults.string(forKey: SettingsKey.searchStyle) ?? "Netflix",
             detectedKeyboardMode: TVOSKeyboardLayoutMode(
                 rawValue: defaults.string(forKey: "nuvio.keyboard.detectedLayout") ?? TVOSKeyboardLayoutMode.linear.rawValue
             ) ?? .linear,
-            profileName: defaults.string(forKey: SettingsKey.profileName) ?? "Nuvio User"
+            profileName: defaults.string(forKey: SettingsKey.profileName) ?? "Cineby"
         )
     }
 }
@@ -5784,16 +5746,16 @@ private struct TVMainTabSettingsObserver: View {
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
     @AppStorage(SettingsKey.discoverLocation) private var discoverLocation = "Search"
-    @AppStorage(SettingsKey.showCalendarTab) private var showCalendarTab = true
+    @AppStorage(SettingsKey.showCalendarTab) private var showCalendarTab = false
     @AppStorage(SettingsKey.showSurpriseMeTab) private var showSurpriseMeTab = false
     @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @AppStorage(SettingsKey.useNuvioRail) private var useNuvioRail = false
     @AppStorage(SettingsKey.doubleBackToExit) private var doubleBackToExit = false
-    @AppStorage(SettingsKey.showWatchPartyTab) private var showWatchPartyTab = true
+    @AppStorage(SettingsKey.showWatchPartyTab) private var showWatchPartyTab = false
     @AppStorage(SettingsKey.nativeIPTVEnabled) private var nativeIPTVEnabled = false
     @AppStorage(SettingsKey.searchStyle) private var searchStyle = "Netflix"
     @AppStorage("nuvio.keyboard.detectedLayout") private var detectedKeyboardMode: TVOSKeyboardLayoutMode = .linear
-    @AppStorage(SettingsKey.profileName) private var profileName = "Nuvio User"
+    @AppStorage(SettingsKey.profileName) private var profileName = "Cineby"
 
     private var snapshot: TVMainTabSettings {
         TVMainTabSettings(
@@ -6469,10 +6431,6 @@ private struct TVMainTabView: View {
     @available(tvOS 18.0, *)
     private var groupedCollectionTabs: some View {
         TabView(selection: activeTabBinding) {
-            // tvOS 27 opens the profile picker from the sidebar header instead.
-            if #unavailable(tvOS 27.0) {
-                Tab(value: TVTab.profile) { Color.clear } label: { profileTabLabel }
-            }
             coreTabs
             if nativeIPTVEnabled {
                 Tab(TVTab.liveTV.title, systemImage: TVTab.liveTV.symbol, value: TVTab.liveTV) {

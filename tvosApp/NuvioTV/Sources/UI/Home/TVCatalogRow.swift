@@ -10,15 +10,15 @@ import Foundation
 
 /// Shared Home vertical rhythm for catalog *and* collection folder rows.
 enum TVHomeLayout {
-    static let sectionSpacing: CGFloat = 28
+    static let sectionSpacing: CGFloat = 34
     /// Keep the first catalog heading close to the hero description.
-    static let heroBottomPadding: CGFloat = 20
-    static let rowsTopPadding: CGFloat = 4
+    static let heroBottomPadding: CGFloat = 24
+    static let rowsTopPadding: CGFloat = 8
     /// Extra scroll room so the last row can reach the same fixed anchor as
     /// earlier rows instead of being clamped to the viewport bottom.
-    static let finalRowScrollRunway: CGFloat = 24
+    static let finalRowScrollRunway: CGFloat = 28
     /// Focus breathing room above/below cards inside a strip.
-    static let stripVerticalPadding: CGFloat = 24
+    static let stripVerticalPadding: CGFloat = 26
     /// Section title line (~30pt) + VStack spacing under the title (~10pt) + slack.
     static let rowTitleBlock: CGFloat = 56
 

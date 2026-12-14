@@ -183,7 +183,7 @@ final class CompanionHeartbeatClient: @unchecked Sendable {
             $0.url.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(manifestURLString) == .orderedSame
         }
         if !alreadyConfigured {
-            prefs.insert(StreamAddonPreference(url: manifestURLString, enabled: true, name: "Nuvio Companion"), at: 0)
+            prefs.insert(StreamAddonPreference(url: manifestURLString, enabled: true, name: "Cineby"), at: 0)
             CinemetaCatalogRepository.setConfiguredStreamAddonPreferences(
                 prefs,
                 in: ProfileSettings.current,
