@@ -10271,6 +10271,22 @@ class PlayerViewModel: ObservableObject {
             }
             lastSavedProgressPosition = progressTime.current
             lastProgressSave = Date()
+            CompanionHeartbeatClient.shared.sendHeartbeat(
+                profileId: playbackProfileID,
+                contentId: activeMeta.id,
+                contentType: activeMeta.isSeries ? "series" : "movie",
+                title: activeMeta.name,
+                poster: activeMeta.posterUrl,
+                season: resolvedEpisodeNumbers?.season,
+                episode: resolvedEpisodeNumbers?.episode,
+                episodeTitle: currentEpisodeVideo?.title,
+                nextSeason: nextEpisode.season,
+                nextEpisode: nextEpisode.episode,
+                positionSec: progressTime.duration,
+                durationSec: progressTime.duration,
+                state: "stopped",
+                force: true
+            )
             NuvioSyncManager.current?.flushPendingPushes()
             return
         }
@@ -10278,6 +10294,27 @@ class PlayerViewModel: ObservableObject {
         let season = resolvedEpisodeNumbers?.season
         let episode = resolvedEpisodeNumbers?.episode
         let completesPlayback = shouldMarkAsWatched(at: progressTime)
+        let heartbeatState: String = {
+            if completesPlayback { return "stopped" }
+            if eventAction == .pause || status != .playing { return "paused" }
+            return "playing"
+        }()
+        CompanionHeartbeatClient.shared.sendHeartbeat(
+            profileId: playbackProfileID,
+            contentId: activeMeta.id,
+            contentType: activeMeta.isSeries ? "series" : "movie",
+            title: activeMeta.name,
+            poster: activeMeta.posterUrl,
+            season: season,
+            episode: episode,
+            episodeTitle: currentEpisodeVideo?.title,
+            nextSeason: completesPlayback ? nextEpisode?.season : nil,
+            nextEpisode: completesPlayback ? nextEpisode?.episode : nil,
+            positionSec: completesPlayback ? progressTime.duration : progressTime.current,
+            durationSec: progressTime.duration,
+            state: heartbeatState,
+            force: force || completesPlayback
+        )
         #if DEBUG
         print("[ContinueWatching][Player] completesPlayback=\(completesPlayback) (ep=\(epString))")
         #endif
