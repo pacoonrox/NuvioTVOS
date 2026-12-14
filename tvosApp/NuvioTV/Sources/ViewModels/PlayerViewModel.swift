@@ -2020,6 +2020,35 @@ class PlayerViewModel: ObservableObject {
         self.pendingTrackSelection = effectiveSelection
         self.pendingResumeSeconds = isActionPlaybackSession || isLiveStream ? nil : resumeFrom
         self.didApplyResume = false
+        if !isActionPlaybackSession && !isLiveStream && !isTrailerPlaybackSession {
+            let syncProfileID = WatchedStore.activeProfileId
+            let syncContentID = meta.id
+            let syncSeason = self.activeEpisodeNumbers?.season
+            let syncEpisode = self.activeEpisodeNumbers?.episode
+            Task { [weak self] in
+                guard let info = await CompanionHeartbeatClient.shared.fetchResumePosition(
+                    profileId: syncProfileID,
+                    contentId: syncContentID,
+                    season: syncSeason,
+                    episode: syncEpisode
+                ) else { return }
+                guard !info.completed, info.positionSec > 5 else { return }
+                await MainActor.run {
+                    guard let self,
+                          !self.didShutdown,
+                          !self.didApplyResume,
+                          self.activeMeta?.id == syncContentID,
+                          self.activeEpisodeNumbers?.season == syncSeason,
+                          self.activeEpisodeNumbers?.episode == syncEpisode else { return }
+                    if (self.pendingResumeSeconds ?? 0) < info.positionSec {
+                        self.pendingResumeSeconds = info.positionSec
+                    }
+                    if self.time.current < 15 {
+                        self.applyPendingResumeIfNeeded()
+                    }
+                }
+            }
+        }
         self.lastStablePlaybackTime = nil
         self.hasProducedMidFilePosition = false
         self.explicitSeekProgressCheckpoint = nil

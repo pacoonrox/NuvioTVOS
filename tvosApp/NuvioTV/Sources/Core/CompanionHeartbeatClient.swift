@@ -108,4 +108,87 @@ final class CompanionHeartbeatClient: @unchecked Sendable {
             // Best-effort LAN pulse; never block or disrupt Apple TV playback.
         }.resume()
     }
+
+    struct CompanionResumeInfo: Sendable {
+        let positionSec: Double
+        let durationSec: Double
+        let completed: Bool
+        let season: Int
+        let episode: Int
+    }
+
+    /// Queries the companion backend for saved cross-Apple-TV resume position.
+    /// Uses a short timeout so playback startup is never delayed if the LAN backend is unreachable.
+    func fetchResumePosition(
+        profileId: String?,
+        contentId: String,
+        season: Int?,
+        episode: Int?
+    ) async -> CompanionResumeInfo? {
+        guard !contentId.isEmpty,
+              let encodedId = contentId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            return nil
+        }
+        let resolvedProfile = (profileId?.isEmpty == false ? profileId! : "default")
+        var components = URLComponents(string: "\(baseURLString)/api/progress/\(encodedId)")
+        components?.queryItems = [
+            URLQueryItem(name: "profileId", value: resolvedProfile),
+            URLQueryItem(name: "season", value: String(season ?? 0)),
+            URLQueryItem(name: "episode", value: String(episode ?? 0)),
+        ]
+        guard let url = components?.url else { return nil }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 2.5
+
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                return nil
+            }
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return nil
+            }
+            let pos = (json["position_sec"] as? NSNumber)?.doubleValue ?? 0
+            let dur = (json["duration_sec"] as? NSNumber)?.doubleValue ?? 0
+            let completedInt = (json["completed"] as? NSNumber)?.intValue ?? 0
+            let completedBool = (json["completed"] as? Bool) ?? (completedInt != 0)
+            let s = (json["season"] as? NSNumber)?.intValue ?? (season ?? 0)
+            let e = (json["episode"] as? NSNumber)?.intValue ?? (episode ?? 0)
+            return CompanionResumeInfo(
+                positionSec: pos,
+                durationSec: dur,
+                completed: completedBool,
+                season: s,
+                episode: e
+            )
+        } catch {
+            return nil
+        }
+    }
+
+    /// Pre-seeds the local companion addon manifest URL on first boot so Apple TV clients
+    /// immediately surface the companion catalogs and stream provider without manual entry.
+    static let seededAddonFlagKey = "nuvio.tv.companion.seededDefaultAddon.v1"
+
+    func seedDefaultAddonIfNeeded() {
+        let flagDefaults = UserDefaults.standard
+        guard !flagDefaults.bool(forKey: Self.seededAddonFlagKey) else { return }
+        flagDefaults.set(true, forKey: Self.seededAddonFlagKey)
+
+        let manifestURLString = "\(baseURLString)/manifest.json"
+        var prefs = CinemetaCatalogRepository.configuredStreamAddonPreferences(in: ProfileSettings.current)
+        let alreadyConfigured = prefs.contains {
+            $0.url.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(manifestURLString) == .orderedSame
+        }
+        if !alreadyConfigured {
+            prefs.insert(StreamAddonPreference(url: manifestURLString, enabled: true, name: "Nuvio Companion"), at: 0)
+            CinemetaCatalogRepository.setConfiguredStreamAddonPreferences(
+                prefs,
+                in: ProfileSettings.current,
+                isLocalEdit: false
+            )
+        }
+    }
 }

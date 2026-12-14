@@ -32,6 +32,8 @@ struct NuvioTVApp: App {
         SubtitleFontLibrary.prepareAtLaunch()
         // Before launch finishes, as BGTaskScheduler requires.
         TopShelfBackgroundRefresh.register()
+        // Pre-seed the standalone companion backend addon manifest on first boot.
+        CompanionHeartbeatClient.shared.seedDefaultAddonIfNeeded()
         // A deleted profile's IPTV sources that Keychain refused to delete earlier.
         Task.detached(priority: .utility) { IPTVSourceStore.retryPendingRemovals() }
         let payloadMigrationKey = "nuvio.tv.migrations.largePayloadPreferences.v1"

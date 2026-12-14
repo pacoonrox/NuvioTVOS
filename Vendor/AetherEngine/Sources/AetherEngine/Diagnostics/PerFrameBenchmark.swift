@@ -296,15 +296,15 @@ struct PerFrameBenchmark {
         let result = time(name) {
             if let times = try? stage.process(frame) { steps.append(times) } else { failures += 1 }
         }
-        func median(_ key: KeyPath<FrameUpscaler.StageTimes, Double>) -> Double {
-            let sorted = steps.map { $0[keyPath: key] }.sorted()
+        func median(_ extract: (FrameUpscaler.StageTimes) -> Double) -> Double {
+            let sorted = steps.map(extract).sorted()
             return sorted.isEmpty ? 0 : sorted[sorted.count / 2] * 1000
         }
         var note = Self.describe(stage.plan)
         if stage.plan.mlScale != nil {
-            note += String(format: "; ML median %.0f us; edge median %.0f us", median(\.ml), median(\.edge))
+            note += String(format: "; ML median %.0f us; edge median %.0f us", median { $0.ml }, median { $0.edge })
         }
-        note += String(format: "; GPU median %.0f us", median(\.metalGPU))
+        note += String(format: "; GPU median %.0f us", median { $0.metalGPU })
         if failures > 0 { note += "; \(failures) frames failed" }
         return PerFrameBenchmarkResult(
             name: result.name, iterations: result.iterations, minMicroseconds: result.minMicroseconds,
