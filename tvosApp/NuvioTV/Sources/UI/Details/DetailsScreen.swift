@@ -6319,40 +6319,7 @@ struct TvDetailsContent: View {
             // button. Move it onto Play explicitly once the content appears
             // (async so it runs after the focus engine's own first pass).
             .onAppear {
-                configuredDetailsSections = TVDetailsSectionOrder.currentOrder()
-                disabledDetailsSections = TVDetailsSectionOrder.disabledSections()
-                let focusRestoreRequest = initialFocusTarget
-                var calendarEpisodeKey: String?
-                if hasAppearedBefore {
-                    refreshProgressAfterReturn()
-                } else {
-                    hasAppearedBefore = true
-                    if focusRestoreRequest == nil {
-                        // Opened from the calendar: start on that episode card
-                        // instead of Play.
-                        calendarEpisodeKey = calendarEpisodeFocusKey(in: episodePresentation.guide.episodes)
-                        calendarFocusPending = initialFocusEpisode != nil && calendarEpisodeKey == nil
-                    }
-                }
-                if focusRestoreRequest != nil {
-                    // Restored card focus takes precedence over a retained
-                    // calendar episode target when returning through Details.
-                    buildLowerSections(upTo: .max)
-                    calendarFocusPending = false
-                    restoreGeneration &+= 1
-                    restoreEpisodeKey = nil
-                } else {
-                    if let calendarEpisodeKey {
-                        focusCalendarEpisode(calendarEpisodeKey)
-                    } else {
-                        focusedDetailsSection = .actions
-                        DispatchQueue.main.async { actionFocus = .play }
-                        openingPlayFocusPending = true
-                        keepAskingForPlay()
-                    }
-                }
-                trailerPlayerHolder.latestMeta = meta
-                scheduleBackgroundTrailer(for: meta)
+                handleDetailsContentAppear(meta: meta)
             }
             .onReceive(NotificationCenter.default.publisher(for: TVDetailsSectionOrder.changedNotification).receive(on: RunLoop.main)) { _ in
                 configuredDetailsSections = TVDetailsSectionOrder.currentOrder()
@@ -6375,14 +6342,7 @@ struct TvDetailsContent: View {
                 settleOpeningPlayFocus(focus)
             }
             .onDisappear {
-                openingPlayFocusPending = false
-                clearRestoredCastFocusHandoff()
-                cancelFocusRestoration()
-                let seconds = trailerPlayerHolder.latestPlaybackSeconds
-                if seconds > 0.1 && !seconds.isNaN && !seconds.isInfinite {
-                    TrailerPlaybackHandoff.shared.recordHandoff(metaId: meta.id, time: seconds)
-                }
-                stopBackgroundTrailer(manual: false)
+                handleDetailsContentDisappear(meta: meta)
             }
             .onChange(of: meta) { _, updated in
                 trailerPlayerHolder.latestMeta = updated
@@ -6394,19 +6354,7 @@ struct TvDetailsContent: View {
                 scheduleBackgroundTrailer(for: meta)
             }
             .onChange(of: trailerMetadataIdentity(for: meta)) { _, _ in
-                trailerPlayerHolder.latestMeta = meta
-                guard isBackgroundTrailerAllowed() else { return }
-                // If delay is still counting down, the pending task will read `latestMeta`.
-                if !trailerPlayerHolder.delayCompleted && trailerTask != nil {
-                    return
-                }
-                let mode = TrailerSettings.sourceMode()
-                let hasNewAddonStreams = !(meta.trailerStreams?.isEmpty ?? true)
-                    && (mode == .auto || mode == .directOnly)
-                    && trailerPlayerHolder.activeSource?.providerKind != .addonTrailerStreams
-                if !isTrailerPlaying || hasNewAddonStreams {
-                    scheduleBackgroundTrailer(for: meta, skipDelay: true)
-                }
+                handleTrailerMetadataIdentityChange(meta: meta)
             }
             .onChange(of: trailerSourceRaw) { _, _ in
                 stopBackgroundTrailer(manual: false)
@@ -6551,6 +6499,65 @@ struct TvDetailsContent: View {
             #endif
         } else {
             EmptyView()
+        }
+    }
+
+    private func handleDetailsContentAppear(meta: NuvioMeta) {
+        configuredDetailsSections = TVDetailsSectionOrder.currentOrder()
+        disabledDetailsSections = TVDetailsSectionOrder.disabledSections()
+        let focusRestoreRequest = initialFocusTarget
+        var calendarEpisodeKey: String?
+        if hasAppearedBefore {
+            refreshProgressAfterReturn()
+        } else {
+            hasAppearedBefore = true
+            if focusRestoreRequest == nil {
+                calendarEpisodeKey = calendarEpisodeFocusKey(in: episodePresentation.guide.episodes)
+                calendarFocusPending = initialFocusEpisode != nil && calendarEpisodeKey == nil
+            }
+        }
+        if focusRestoreRequest != nil {
+            buildLowerSections(upTo: .max)
+            calendarFocusPending = false
+            restoreGeneration &+= 1
+            restoreEpisodeKey = nil
+        } else {
+            if let calendarEpisodeKey {
+                focusCalendarEpisode(calendarEpisodeKey)
+            } else {
+                focusedDetailsSection = .actions
+                DispatchQueue.main.async { actionFocus = .play }
+                openingPlayFocusPending = true
+                keepAskingForPlay()
+            }
+        }
+        trailerPlayerHolder.latestMeta = meta
+        scheduleBackgroundTrailer(for: meta)
+    }
+
+    private func handleDetailsContentDisappear(meta: NuvioMeta) {
+        openingPlayFocusPending = false
+        clearRestoredCastFocusHandoff()
+        cancelFocusRestoration()
+        let seconds = trailerPlayerHolder.latestPlaybackSeconds
+        if seconds > 0.1 && !seconds.isNaN && !seconds.isInfinite {
+            TrailerPlaybackHandoff.shared.recordHandoff(metaId: meta.id, time: seconds)
+        }
+        stopBackgroundTrailer(manual: false)
+    }
+
+    private func handleTrailerMetadataIdentityChange(meta: NuvioMeta) {
+        trailerPlayerHolder.latestMeta = meta
+        guard isBackgroundTrailerAllowed() else { return }
+        if !trailerPlayerHolder.delayCompleted && trailerTask != nil {
+            return
+        }
+        let mode = TrailerSettings.sourceMode()
+        let hasNewAddonStreams = !(meta.trailerStreams?.isEmpty ?? true)
+            && (mode == .auto || mode == .directOnly)
+            && trailerPlayerHolder.activeSource?.providerKind != .addonTrailerStreams
+        if !isTrailerPlaying || hasNewAddonStreams {
+            scheduleBackgroundTrailer(for: meta, skipDelay: true)
         }
     }
 
@@ -15162,6 +15169,21 @@ struct StreamListPreview: View {
                 // them off, so they never squeeze into each other.
                 VStack(spacing: style.metrics.cardSpacing) {
                     ForEach(Array(Self.samples.enumerated()), id: \.offset) { index, stream in
+                        let cardIDParts: [String] = [
+                            stream.id,
+                            badges.rules.activeImport?.sourceUrl ?? "none",
+                            badges.badgePlacement.rawValue,
+                            String(badges.showFileSizeBadges),
+                            String(showAddonLogo),
+                            String(badgeRevision),
+                            String(style.hideFileSize),
+                            String(style.hideAddonName),
+                            String(style.hideTitle),
+                            String(style.hideDescription),
+                            style.titleSize.rawValue,
+                            style.titleWeight.rawValue,
+                            String(style.symbolIcons),
+                        ]
                         TvStreamCard(
                             stream: stream,
                             presentation: TvStreamCardPresentation(stream: stream, badgeSettings: badges),
@@ -15170,7 +15192,7 @@ struct StreamListPreview: View {
                             externalFocus: $focus,
                             action: {}
                         )
-                        .id("\(stream.id)-\(badges.rules.activeImport?.sourceUrl ?? "none")-\(badges.badgePlacement.rawValue)-\(badges.showFileSizeBadges)-\(showAddonLogo)-\(badgeRevision)-\(style.hideFileSize)-\(style.hideAddonName)-\(style.hideTitle)-\(style.hideDescription)-\(style.titleSize.rawValue)-\(style.titleWeight.rawValue)-\(style.symbolIcons)")
+                        .id(cardIDParts.joined(separator: "-"))
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)

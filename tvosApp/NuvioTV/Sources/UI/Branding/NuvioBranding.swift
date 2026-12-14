@@ -103,20 +103,27 @@ struct LaunchSplashOverlay: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                HStack(spacing: 18) {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 1.0, green: 0.62, blue: 0.04),
-                                    Color(red: 1.0, green: 0.37, blue: 0.23),
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+                HStack(spacing: 22) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.90, green: 0.04, blue: 0.08),
+                                        Color(red: 1.0, green: 0.18, blue: 0.33),
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
                             )
-                        )
-                        .frame(width: 24, height: 24)
-                        .shadow(color: Color(red: 1.0, green: 0.62, blue: 0.04).opacity(0.65), radius: 18)
+                            .frame(width: 68, height: 68)
+                            .shadow(color: Color(red: 0.90, green: 0.04, blue: 0.08).opacity(0.65), radius: 22)
+
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 30, weight: .bold))
+                            .foregroundStyle(.white)
+                            .offset(x: 2)
+                    }
 
                     Text("Cineby")
                         .font(.system(size: 68, weight: .bold, design: .rounded))

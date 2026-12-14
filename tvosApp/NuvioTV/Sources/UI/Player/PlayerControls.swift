@@ -387,44 +387,7 @@ struct PlayerControls: View {
             }
         }
         .onChange(of: focusedControl) { oldControl, newControl in
-            if oldControl != .timeline && newControl == .timeline {
-                viewModel.suppressTimelineDownBriefly()
-            } else if oldControl == .timeline, let newControl, newControl != .timeline {
-                viewModel.suppressTransportUpBriefly()
-            }
-            if newControl != nil {
-                isAuxiliaryCardFocusActive = false
-            }
-            // Keep this in lockstep with focus so hold-to-seek gating is correct
-            // even before the next render cycle.
-            let onTimeline = (newControl == .timeline)
-            viewModel.setTimelineFocused(onTimeline)
-            // Opt-in breadcrumbs only: native Menu has no explicit presentation binding.
-            // These record focus transitions, not confirmed menu-open/menu-close events.
-            if newControl == nil {
-                if oldControl == .audio {
-                    PlaybackTimelineRecorder.record(.audioMenuFocusLeft, engine: viewModel.activeEngineKind)
-                } else if oldControl == .subtitles {
-                    PlaybackTimelineRecorder.record(.subtitleMenuFocusLeft, engine: viewModel.activeEngineKind)
-                }
-            } else if oldControl == nil {
-                if newControl == .audio {
-                    PlaybackTimelineRecorder.record(.audioMenuFocusReturned, engine: viewModel.activeEngineKind)
-                } else if newControl == .subtitles {
-                    PlaybackTimelineRecorder.record(.subtitleMenuFocusReturned, engine: viewModel.activeEngineKind)
-                }
-            }
-            if activeQuickMenu != nil { return }
-            if onTimeline {
-                viewModel.setControlsAutoHideSuspended(false)
-                viewModel.scheduleControlsHide(after: 5.0)
-            } else if newControl != nil {
-                // Closing a quick menu clears suspension before focus returns.
-                if viewModel.controlsAutoHideSuspended {
-                    viewModel.setControlsAutoHideSuspended(false)
-                }
-                viewModel.scheduleControlsHide(after: 10.0)
-            }
+            handleFocusedControlChange(from: oldControl, to: newControl)
         }
         .onChange(of: controlsInteractable) { _, isInteractable in
             if !isInteractable {
@@ -446,11 +409,49 @@ struct PlayerControls: View {
                 closeQuickMenu(restoreFocus: false)
             }
         }
-        .onDisappear {
-            closeQuickMenu(restoreFocus: false)
-            viewModel.setTimelineFocused(false)
-            viewModel.setControlsAutoHideSuspended(false)
+        .onDisappear(perform: handleControlsDisappear)
+    }
+
+    private func handleControlsDisappear() {
+        closeQuickMenu(restoreFocus: false)
+        viewModel.setTimelineFocused(false)
+        viewModel.setControlsAutoHideSuspended(false)
+        isAuxiliaryCardFocusActive = false
+    }
+
+    private func handleFocusedControlChange(from oldControl: PlayerControlFocus?, to newControl: PlayerControlFocus?) {
+        if oldControl != .timeline && newControl == .timeline {
+            viewModel.suppressTimelineDownBriefly()
+        } else if oldControl == .timeline, let newControl, newControl != .timeline {
+            viewModel.suppressTransportUpBriefly()
+        }
+        if newControl != nil {
             isAuxiliaryCardFocusActive = false
+        }
+        let onTimeline = (newControl == .timeline)
+        viewModel.setTimelineFocused(onTimeline)
+        if newControl == nil {
+            if oldControl == .audio {
+                PlaybackTimelineRecorder.record(.audioMenuFocusLeft, engine: viewModel.activeEngineKind)
+            } else if oldControl == .subtitles {
+                PlaybackTimelineRecorder.record(.subtitleMenuFocusLeft, engine: viewModel.activeEngineKind)
+            }
+        } else if oldControl == nil {
+            if newControl == .audio {
+                PlaybackTimelineRecorder.record(.audioMenuFocusReturned, engine: viewModel.activeEngineKind)
+            } else if newControl == .subtitles {
+                PlaybackTimelineRecorder.record(.subtitleMenuFocusReturned, engine: viewModel.activeEngineKind)
+            }
+        }
+        if activeQuickMenu != nil { return }
+        if onTimeline {
+            viewModel.setControlsAutoHideSuspended(false)
+            viewModel.scheduleControlsHide(after: 5.0)
+        } else if newControl != nil {
+            if viewModel.controlsAutoHideSuspended {
+                viewModel.setControlsAutoHideSuspended(false)
+            }
+            viewModel.scheduleControlsHide(after: 10.0)
         }
     }
 

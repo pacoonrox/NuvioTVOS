@@ -5711,7 +5711,7 @@ private struct TVMainTabSettings: Equatable {
             amoled: defaults.object(forKey: SettingsKey.amoled) as? Bool ?? false,
             bodyColor: defaults.string(forKey: SettingsKey.bodyColor) ?? SettingsBackground.charcoal.rawValue,
             discoverLocation: defaults.string(forKey: SettingsKey.discoverLocation) ?? "Search",
-            showCalendarTab: defaults.object(forKey: SettingsKey.showCalendarTab) as? Bool ?? false,
+            showCalendarTab: defaults.object(forKey: SettingsKey.showCalendarTab) as? Bool ?? true,
             showSurpriseMeTab: defaults.object(forKey: SettingsKey.showSurpriseMeTab) as? Bool ?? false,
             useTopNavigation: defaults.object(forKey: SettingsKey.useTopNavigation) as? Bool ?? true,
             useNuvioRail: defaults.object(forKey: SettingsKey.useNuvioRail) as? Bool ?? false,
@@ -5746,7 +5746,7 @@ private struct TVMainTabSettingsObserver: View {
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
     @AppStorage(SettingsKey.discoverLocation) private var discoverLocation = "Search"
-    @AppStorage(SettingsKey.showCalendarTab) private var showCalendarTab = false
+    @AppStorage(SettingsKey.showCalendarTab) private var showCalendarTab = true
     @AppStorage(SettingsKey.showSurpriseMeTab) private var showSurpriseMeTab = false
     @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @AppStorage(SettingsKey.useNuvioRail) private var useNuvioRail = false
@@ -6606,16 +6606,6 @@ private struct TVMainTabView: View {
             standardTabs
         } else if useNuvioRail {
             nuvioRailShell
-        } else if #available(tvOS 27.0, *) {
-            groupedCollectionTabs
-                .tabViewSidebarHeader {
-                    TVSidebarProfileHeader(profile: displayedProfile) {
-                        guard !isProfileFocusPending else { return }
-                        if selectedTab == .settings { syncManager.flushPendingPushes() }
-                        onSwitchProfile()
-                    }
-                    .disabled(isProfileFocusPending)
-                }
         } else if #available(tvOS 18.0, *) {
             groupedCollectionTabs
         } else {

@@ -514,7 +514,7 @@ enum CS3Streams {
                     name = marker.base
                 }
             }
-            let similarity = titles.map { similarity(name, $0) }.max() ?? 0
+            let similarity = titles.map { Self.similarity(name, $0) }.max() ?? 0
             let exact = similarity >= 0.95
             let type = item.type?.lowercased()
             if let type, !exact {
