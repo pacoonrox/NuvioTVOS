@@ -183,233 +183,243 @@ struct PlayerControls: View {
         }
         .onExitCommand(perform: handleExit)
         .onChange(of: requestedFocus) { _, target in
-            guard let target,
-                  viewModel.showControls,
-                  activeQuickMenu == nil,
-                  !viewModel.controlsAutoHideSuspended || isAuxiliaryCardFocusActive else { return }
-            DispatchQueue.main.async {
-                let resolvedTarget: PlayerControlFocus
-                if target == .firstTransportButton {
-                    resolvedTarget = transportFocusOrder.first ?? .settings
-                } else if target == .timeline && (!didReportPlaybackStarted || viewModel.isLiveStream) {
-                    resolvedTarget = viewModel.isLiveStream ? (transportFocusOrder.first ?? .settings) : .settings
-                } else {
-                    resolvedTarget = target
+            handleRequestedFocusChange(target)
+        }
+        .applyPlayerControlsModifierBlock { applyControlsLifecycleModifiers($0) }
+        .applyPlayerControlsModifierBlock { applyControlsStateModifiers($0) }
+    }
+
+    private func handleRequestedFocusChange(_ target: PlayerControlFocus?) {
+        guard let target,
+              viewModel.showControls,
+              activeQuickMenu == nil,
+              !viewModel.controlsAutoHideSuspended || isAuxiliaryCardFocusActive else { return }
+        DispatchQueue.main.async {
+            let resolvedTarget: PlayerControlFocus
+            if target == .firstTransportButton {
+                resolvedTarget = transportFocusOrder.first ?? .settings
+            } else if target == .timeline && (!didReportPlaybackStarted || viewModel.isLiveStream) {
+                resolvedTarget = viewModel.isLiveStream ? (transportFocusOrder.first ?? .settings) : .settings
+            } else {
+                resolvedTarget = target
+            }
+            if resolvedTarget == .timeline {
+                viewModel.suppressTimelineDownBriefly()
+                focusedControl = .timeline
+            } else {
+                if focusedControl == .timeline || viewModel.isTimelineFocused {
+                    viewModel.suppressTransportUpBriefly()
                 }
-                if resolvedTarget == .timeline {
-                    viewModel.suppressTimelineDownBriefly()
-                    focusedControl = .timeline
-                } else {
-                    if focusedControl == .timeline || viewModel.isTimelineFocused {
-                        viewModel.suppressTransportUpBriefly()
+                focusedControl = isTransportButtonFocusable(resolvedTarget) ? resolvedTarget : (transportFocusOrder.first ?? .settings)
+            }
+            requestedFocus = nil
+        }
+    }
+
+    private func applyControlsLifecycleModifiers<V: View>(_ content: V) -> some View {
+        content
+            .onChange(of: isSkipSegmentFocused || isNextEpisodeFocused, initial: true) { _, isCardFocused in
+                if isCardFocused {
+                    isAuxiliaryCardFocusActive = true
+                    viewModel.setControlsAutoHideSuspended(false)
+                } else if focusedControl != nil {
+                    isAuxiliaryCardFocusActive = false
+                }
+            }
+            .onChange(of: viewModel.showSettingsPanel) { _, isPresented in
+                if !isPresented, viewModel.showControls, activeQuickMenu == nil {
+                    DispatchQueue.main.async { focusedControl = .settings }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: TVPlayerButtonOrder.changedNotification).receive(on: RunLoop.main)) { _ in
+                reloadPlayerButtonOrder()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ProfileSettings.settingsChangedNotification).receive(on: RunLoop.main)) { _ in
+                reloadPlayerButtonOrder()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+                reloadPlayerButtonOrder()
+            }
+            .onAppear {
+                reloadPlayerButtonOrder()
+                if (viewModel.showControls || viewModel.isScrubbing),
+                   !viewModel.showPauseOverlay,
+                   !viewModel.postPlayState.isVisible,
+                   !isSkipSegmentFocused,
+                   !isNextEpisodeFocused {
+                    DispatchQueue.main.async {
+                        focusedControl = initialFocusControl
                     }
-                    focusedControl = isTransportButtonFocusable(resolvedTarget) ? resolvedTarget : (transportFocusOrder.first ?? .settings)
                 }
-                requestedFocus = nil
             }
-        }
-        .onChange(of: isSkipSegmentFocused || isNextEpisodeFocused, initial: true) { _, isCardFocused in
-            if isCardFocused {
-                isAuxiliaryCardFocusActive = true
-                viewModel.setControlsAutoHideSuspended(false)
-            } else if focusedControl != nil {
-                isAuxiliaryCardFocusActive = false
+            .onChange(of: viewModel.status) { _, status in
+                guard !viewModel.controlsAutoHideSuspended else { return }
+                if status == .paused,
+                   viewModel.showControls,
+                   !viewModel.showPauseOverlay,
+                   !viewModel.postPlayState.isVisible,
+                   !isSkipSegmentFocused,
+                   !isNextEpisodeFocused {
+                    DispatchQueue.main.async {
+                        focusedControl = initialFocusControl
+                    }
+                } else if status == .playing,
+                   viewModel.showControls,
+                   !viewModel.showPauseOverlay,
+                   !viewModel.postPlayState.isVisible,
+                   !isSkipSegmentFocused,
+                   !isNextEpisodeFocused,
+                   focusedControl == nil {
+                    DispatchQueue.main.async {
+                        focusedControl = initialFocusControl
+                    }
+                }
             }
-        }
-        .onChange(of: viewModel.showSettingsPanel) { _, isPresented in
-            if !isPresented, viewModel.showControls, activeQuickMenu == nil {
-                DispatchQueue.main.async { focusedControl = .settings }
+            .onChange(of: didReportPlaybackStarted) { _, started in
+                guard started else { return }
+                DispatchQueue.main.async {
+                    guard let target = PlayerControlsStartupFocusPolicy.focusAfterPlaybackStarts(
+                        currentFocus: focusedControl,
+                        isLiveStream: viewModel.isLiveStream,
+                        transportFocusOrder: transportFocusOrder,
+                        canMoveFocus: canMoveFocusAfterPlaybackStarts
+                    ) else { return }
+                    focusedControl = target
+                }
             }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: TVPlayerButtonOrder.changedNotification).receive(on: RunLoop.main)) { _ in
-            reloadPlayerButtonOrder()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: ProfileSettings.settingsChangedNotification).receive(on: RunLoop.main)) { _ in
-            reloadPlayerButtonOrder()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
-            reloadPlayerButtonOrder()
-        }
-        .onAppear {
-            reloadPlayerButtonOrder()
-            if (viewModel.showControls || viewModel.isScrubbing),
-               !viewModel.showPauseOverlay,
-               !viewModel.postPlayState.isVisible,
-               !isSkipSegmentFocused,
-               !isNextEpisodeFocused {
+            .onChange(of: viewModel.showControls) { _, isVisible in
+                if !isVisible {
+                    closeQuickMenu(restoreFocus: false)
+                }
+                guard !viewModel.controlsAutoHideSuspended else { return }
+                if isVisible,
+                   !viewModel.isSwitchingSource,
+                   !viewModel.isAwaitingStreamStart,
+                   !viewModel.isReloadingStream,
+                   !viewModel.isAdvancingEpisode,
+                   !viewModel.showPauseOverlay,
+                   !viewModel.postPlayState.isVisible,
+                   !isSkipSegmentFocused,
+                   !isNextEpisodeFocused {
+                    DispatchQueue.main.async {
+                        focusedControl = initialFocusControl
+                    }
+                } else if !isVisible {
+                    focusedControl = nil
+                }
+            }
+    }
+
+    private func applyControlsStateModifiers<V: View>(_ content: V) -> some View {
+        content
+            .onChange(of: viewModel.isSwitchingSource) { _, isSwitching in
+                guard !isSwitching,
+                      viewModel.showControls,
+                      !viewModel.isAwaitingStreamStart,
+                      !viewModel.isReloadingStream,
+                      !viewModel.isAdvancingEpisode,
+                      !viewModel.controlsAutoHideSuspended,
+                      !viewModel.showSettingsPanel,
+                      !viewModel.showScenePanel,
+                      !viewModel.isSceneDetailVisible,
+                      viewModel.sidePanel == nil,
+                      !viewModel.postPlayState.isVisible,
+                      !viewModel.showPauseOverlay,
+                      !isSkipSegmentFocused,
+                      !isNextEpisodeFocused else { return }
                 DispatchQueue.main.async {
                     focusedControl = initialFocusControl
                 }
             }
-        }
-        .onChange(of: viewModel.status) { _, status in
-            guard !viewModel.controlsAutoHideSuspended else { return }
-            if status == .paused,
-               viewModel.showControls,
-               !viewModel.showPauseOverlay,
-               !viewModel.postPlayState.isVisible,
-               !isSkipSegmentFocused,
-               !isNextEpisodeFocused {
-                DispatchQueue.main.async {
-                    focusedControl = initialFocusControl
-                }
-            } else if status == .playing,
-               viewModel.showControls,
-               !viewModel.showPauseOverlay,
-               !viewModel.postPlayState.isVisible,
-               !isSkipSegmentFocused,
-               !isNextEpisodeFocused,
-               focusedControl == nil {
+            .onChange(of: viewModel.isAwaitingStreamStart) { _, isAwaiting in
+                guard !isAwaiting,
+                      viewModel.showControls,
+                      !viewModel.isSwitchingSource,
+                      !viewModel.isReloadingStream,
+                      !viewModel.isAdvancingEpisode,
+                      !viewModel.controlsAutoHideSuspended,
+                      !viewModel.showSettingsPanel,
+                      !viewModel.showScenePanel,
+                      !viewModel.isSceneDetailVisible,
+                      viewModel.sidePanel == nil,
+                      !viewModel.postPlayState.isVisible,
+                      !viewModel.showPauseOverlay,
+                      !isSkipSegmentFocused,
+                      !isNextEpisodeFocused else { return }
                 DispatchQueue.main.async {
                     focusedControl = initialFocusControl
                 }
             }
-        }
-        // Controls that appeared while the stream was starting got "…" (the timeline can't take
-        // focus yet). Once playback starts, that focus moves on to the timeline instead of
-        // staying on "…"; the handlers above set it before this flag flips.
-        .onChange(of: didReportPlaybackStarted) { _, started in
-            guard started else { return }
-            DispatchQueue.main.async {
-                guard let target = PlayerControlsStartupFocusPolicy.focusAfterPlaybackStarts(
-                    currentFocus: focusedControl,
-                    isLiveStream: viewModel.isLiveStream,
-                    transportFocusOrder: transportFocusOrder,
-                    canMoveFocus: canMoveFocusAfterPlaybackStarts
-                ) else { return }
-                focusedControl = target
-            }
-        }
-        .onChange(of: viewModel.showControls) { _, isVisible in
-            if !isVisible {
-                closeQuickMenu(restoreFocus: false)
-            }
-            guard !viewModel.controlsAutoHideSuspended else { return }
-            // Don't steal focus while the pause metadata sheet, loading, or post play owns the remote.
-            if isVisible,
-               !viewModel.isSwitchingSource,
-               !viewModel.isAwaitingStreamStart,
-               !viewModel.isReloadingStream,
-               !viewModel.isAdvancingEpisode,
-               !viewModel.showPauseOverlay,
-               !viewModel.postPlayState.isVisible,
-               !isSkipSegmentFocused,
-               !isNextEpisodeFocused {
-                DispatchQueue.main.async {
-                    focusedControl = initialFocusControl
-                }
-            } else if !isVisible {
-                focusedControl = nil
-            }
-        }
-        .onChange(of: viewModel.isSwitchingSource) { _, isSwitching in
-            guard !isSwitching,
-                  viewModel.showControls,
-                  !viewModel.isAwaitingStreamStart,
-                  !viewModel.isReloadingStream,
-                  !viewModel.isAdvancingEpisode,
-                  !viewModel.controlsAutoHideSuspended,
-                  !viewModel.showSettingsPanel,
-                  !viewModel.showScenePanel,
-                  !viewModel.isSceneDetailVisible,
-                  viewModel.sidePanel == nil,
-                  !viewModel.postPlayState.isVisible,
-                  !viewModel.showPauseOverlay,
-                  !isSkipSegmentFocused,
-                  !isNextEpisodeFocused else { return }
-            DispatchQueue.main.async {
-                focusedControl = initialFocusControl
-            }
-        }
-        .onChange(of: viewModel.isAwaitingStreamStart) { _, isAwaiting in
-            guard !isAwaiting,
-                  viewModel.showControls,
-                  !viewModel.isSwitchingSource,
-                  !viewModel.isReloadingStream,
-                  !viewModel.isAdvancingEpisode,
-                  !viewModel.controlsAutoHideSuspended,
-                  !viewModel.showSettingsPanel,
-                  !viewModel.showScenePanel,
-                  !viewModel.isSceneDetailVisible,
-                  viewModel.sidePanel == nil,
-                  !viewModel.postPlayState.isVisible,
-                  !viewModel.showPauseOverlay,
-                  !isSkipSegmentFocused,
-                  !isNextEpisodeFocused else { return }
-            DispatchQueue.main.async {
-                focusedControl = initialFocusControl
-            }
-        }
-        .onChange(of: viewModel.isTimelineFocused) { _, isTimelineFocused in
-            guard !viewModel.controlsAutoHideSuspended else { return }
-            if isTimelineFocused,
-               viewModel.showControls,
-               !viewModel.showPauseOverlay,
-               !viewModel.postPlayState.isVisible,
-               !isSkipSegmentFocused,
-               !isNextEpisodeFocused,
-               focusedControl != .timeline {
-                DispatchQueue.main.async {
-                    focusedControl = initialFocusControl
+            .onChange(of: viewModel.isTimelineFocused) { _, isTimelineFocused in
+                guard !viewModel.controlsAutoHideSuspended else { return }
+                if isTimelineFocused,
+                   viewModel.showControls,
+                   !viewModel.showPauseOverlay,
+                   !viewModel.postPlayState.isVisible,
+                   !isSkipSegmentFocused,
+                   !isNextEpisodeFocused,
+                   focusedControl != .timeline {
+                    DispatchQueue.main.async {
+                        focusedControl = initialFocusControl
+                    }
                 }
             }
-        }
-        .onChange(of: viewModel.isLiveStream) { _, isLive in
-            if isLive, focusedControl == .timeline, activeQuickMenu == nil {
-                DispatchQueue.main.async { focusedControl = initialFocusControl }
-            }
-        }
-        .onChange(of: viewModel.showPauseOverlay) { _, visible in
-            if visible { focusedControl = nil }
-        }
-        .onChange(of: viewModel.postPlayState.isVisible) { _, visible in
-            if visible { focusedControl = nil }
-        }
-        .onChange(of: isSkipSegmentFocused) { _, isFocused in
-            if isFocused { focusedControl = nil }
-        }
-        .onChange(of: isNextEpisodeFocused) { _, isFocused in
-            if isFocused {
-                focusedControl = nil
-            } else if canRestoreFocusAfterNextEpisode {
-                DispatchQueue.main.async {
-                    guard canRestoreFocusAfterNextEpisode else { return }
-                    focusedControl = initialFocusControl
+            .onChange(of: viewModel.isLiveStream) { _, isLive in
+                if isLive, focusedControl == .timeline, activeQuickMenu == nil {
+                    DispatchQueue.main.async { focusedControl = initialFocusControl }
                 }
             }
-        }
-        .onChange(of: viewModel.isHoldingSeek) { _, isHolding in
-            guard didReportPlaybackStarted, !viewModel.controlsAutoHideSuspended else { return }
-            if isHolding, viewModel.showControls {
-                DispatchQueue.main.async {
-                    focusedControl = .timeline
+            .onChange(of: viewModel.showPauseOverlay) { _, visible in
+                if visible { focusedControl = nil }
+            }
+            .onChange(of: viewModel.postPlayState.isVisible) { _, visible in
+                if visible { focusedControl = nil }
+            }
+            .onChange(of: isSkipSegmentFocused) { _, isFocused in
+                if isFocused { focusedControl = nil }
+            }
+            .onChange(of: isNextEpisodeFocused) { _, isFocused in
+                if isFocused {
+                    focusedControl = nil
+                } else if canRestoreFocusAfterNextEpisode {
+                    DispatchQueue.main.async {
+                        guard canRestoreFocusAfterNextEpisode else { return }
+                        focusedControl = initialFocusControl
+                    }
                 }
             }
-        }
-        .onChange(of: focusedControl) { oldControl, newControl in
-            handleFocusedControlChange(from: oldControl, to: newControl)
-        }
-        .onChange(of: controlsInteractable) { _, isInteractable in
-            if !isInteractable {
-                closeQuickMenu(restoreFocus: false)
+            .onChange(of: viewModel.isHoldingSeek) { _, isHolding in
+                guard didReportPlaybackStarted, !viewModel.controlsAutoHideSuspended else { return }
+                if isHolding, viewModel.showControls {
+                    DispatchQueue.main.async {
+                        focusedControl = .timeline
+                    }
+                }
             }
-        }
-        .onChange(of: isControlsLayerVisible) { _, isVisible in
-            if !isVisible {
-                closeQuickMenu(restoreFocus: false)
+            .onChange(of: focusedControl) { oldControl, newControl in
+                handleFocusedControlChange(from: oldControl, to: newControl)
             }
-        }
-        .onChange(of: viewModel.isScrubbing) { _, isScrubbing in
-            if isScrubbing {
-                closeQuickMenu(restoreFocus: false)
+            .onChange(of: controlsInteractable) { _, isInteractable in
+                if !isInteractable {
+                    closeQuickMenu(restoreFocus: false)
+                }
             }
-        }
-        .onChange(of: transportFocusOrder) { _, order in
-            if let activeQuickMenu, !order.contains(activeQuickMenu.focusKey) {
-                closeQuickMenu(restoreFocus: false)
+            .onChange(of: isControlsLayerVisible) { _, isVisible in
+                if !isVisible {
+                    closeQuickMenu(restoreFocus: false)
+                }
             }
-        }
-        .onDisappear(perform: handleControlsDisappear)
+            .onChange(of: viewModel.isScrubbing) { _, isScrubbing in
+                if isScrubbing {
+                    closeQuickMenu(restoreFocus: false)
+                }
+            }
+            .onChange(of: transportFocusOrder) { _, order in
+                if let activeQuickMenu, !order.contains(activeQuickMenu.focusKey) {
+                    closeQuickMenu(restoreFocus: false)
+                }
+            }
+            .onDisappear(perform: handleControlsDisappear)
     }
 
     private func handleControlsDisappear() {
@@ -6428,5 +6438,11 @@ struct PlayerPresetNameDialog: View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = trimmed.isEmpty ? SubtitleStylePresetStore.shared.suggestedCustomPresetName() : trimmed
         onSave(resolved)
+    }
+}
+
+fileprivate extension View {
+    func applyPlayerControlsModifierBlock<V: View>(@ViewBuilder _ transform: (Self) -> V) -> V {
+        transform(self)
     }
 }

@@ -6319,7 +6319,7 @@ struct TvDetailsContent: View {
             // button. Move it onto Play explicitly once the content appears
             // (async so it runs after the focus engine's own first pass).
             .onAppear {
-                handleDetailsContentAppear(meta: meta)
+                handleDetailsContentAppear(meta: meta, episodes: episodePresentation.guide.episodes)
             }
             .onReceive(NotificationCenter.default.publisher(for: TVDetailsSectionOrder.changedNotification).receive(on: RunLoop.main)) { _ in
                 configuredDetailsSections = TVDetailsSectionOrder.currentOrder()
@@ -6344,6 +6344,15 @@ struct TvDetailsContent: View {
             .onDisappear {
                 handleDetailsContentDisappear(meta: meta)
             }
+            .applyDetailsModifierBlock { applyDetailsTrailerModifiers($0, meta: meta) }
+            .applyDetailsModifierBlock { applyDetailsStoreModifiers($0, meta: meta, playTarget: playTarget) }
+        } else {
+            EmptyView()
+        }
+    }
+
+    private func applyDetailsTrailerModifiers<V: View>(_ content: V, meta: NuvioMeta) -> some View {
+        content
             .onChange(of: meta) { _, updated in
                 trailerPlayerHolder.latestMeta = updated
             }
@@ -6409,18 +6418,20 @@ struct TvDetailsContent: View {
                 }
                 stopBackgroundTrailer(manual: false)
             }
-            // Opening the stream picker disables this content, and on the way
-            // back tvOS re-places focus geometrically — which is how leaving an
-            // episode's picker landed you on the season pills. Capture the
-            // episode on the way out, and while that capture stands every other
-            // control here is unfocusable, so the engine can only put focus back
-            // where it was.
             .onChange(of: isScrolledDown) { _, _ in
                 updateTrailerParkingForScroll()
             }
             .onChange(of: isTrailerPlaying) { _, _ in
                 updateTrailerParkingForScroll()
             }
+    }
+
+    private func applyDetailsStoreModifiers<V: View>(
+        _ content: V,
+        meta: NuvioMeta,
+        playTarget: TvDetailsPlayTarget
+    ) -> some View {
+        content
             .onChange(of: isEnabled) { _, enabled in
                 if !enabled {
                     cancelFocusRestoration()
@@ -6434,15 +6445,9 @@ struct TvDetailsContent: View {
                     }
                 }
             }
-            // Marking an episode watched clears its progress across three
-            // stores, and the remote provider's optimistic layer is cleared one
-            // hop later — so every one of them has to be able to invalidate this
-            // view, not just the mark itself.
             .onReceive(NotificationCenter.default.publisher(for: WatchedStore.changedNotification).receive(on: RunLoop.main)) { _ in
                 progressRevision &+= 1
             }
-            // Settings → Integrations → AniList: the viewer's entries of this title, for the
-            // watched episodes and the AniList button.
             .onReceive(NotificationCenter.default.publisher(for: AniListAccount.changedNotification).receive(on: RunLoop.main)) { _ in
                 progressRevision &+= 1
             }
@@ -6497,12 +6502,9 @@ struct TvDetailsContent: View {
                 handlePlayClick(playTarget: playTarget)
             }
             #endif
-        } else {
-            EmptyView()
-        }
     }
 
-    private func handleDetailsContentAppear(meta: NuvioMeta) {
+    private func handleDetailsContentAppear(meta: NuvioMeta, episodes: [NuvioVideo]) {
         configuredDetailsSections = TVDetailsSectionOrder.currentOrder()
         disabledDetailsSections = TVDetailsSectionOrder.disabledSections()
         let focusRestoreRequest = initialFocusTarget
@@ -6512,7 +6514,7 @@ struct TvDetailsContent: View {
         } else {
             hasAppearedBefore = true
             if focusRestoreRequest == nil {
-                calendarEpisodeKey = calendarEpisodeFocusKey(in: episodePresentation.guide.episodes)
+                calendarEpisodeKey = calendarEpisodeFocusKey(in: episodes)
                 calendarFocusPending = initialFocusEpisode != nil && calendarEpisodeKey == nil
             }
         }
@@ -15169,30 +15171,7 @@ struct StreamListPreview: View {
                 // them off, so they never squeeze into each other.
                 VStack(spacing: style.metrics.cardSpacing) {
                     ForEach(Array(Self.samples.enumerated()), id: \.offset) { index, stream in
-                        let cardIDParts: [String] = [
-                            stream.id,
-                            badges.rules.activeImport?.sourceUrl ?? "none",
-                            badges.badgePlacement.rawValue,
-                            String(badges.showFileSizeBadges),
-                            String(showAddonLogo),
-                            String(badgeRevision),
-                            String(style.hideFileSize),
-                            String(style.hideAddonName),
-                            String(style.hideTitle),
-                            String(style.hideDescription),
-                            style.titleSize.rawValue,
-                            style.titleWeight.rawValue,
-                            String(style.symbolIcons),
-                        ]
-                        TvStreamCard(
-                            stream: stream,
-                            presentation: TvStreamCardPresentation(stream: stream, badgeSettings: badges),
-                            style: style,
-                            previewFocused: index == 0,
-                            externalFocus: $focus,
-                            action: {}
-                        )
-                        .id(cardIDParts.joined(separator: "-"))
+                        previewStreamCard(index: index, stream: stream, badges: badges)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -15219,6 +15198,37 @@ struct StreamListPreview: View {
         .onReceive(NotificationCenter.default.publisher(for: StreamBadgeSettingsStore.changedNotification).receive(on: RunLoop.main)) { _ in
             badgeRevision &+= 1
         }
+    }
+
+    private func previewStreamCard(
+        index: Int,
+        stream: NuvioStream,
+        badges: StreamBadgeSettingsSnapshot
+    ) -> some View {
+        let cardIDParts: [String] = [
+            stream.id,
+            badges.rules.activeImport?.sourceUrl ?? "none",
+            badges.badgePlacement.rawValue,
+            String(badges.showFileSizeBadges),
+            String(showAddonLogo),
+            String(badgeRevision),
+            String(style.hideFileSize),
+            String(style.hideAddonName),
+            String(style.hideTitle),
+            String(style.hideDescription),
+            style.titleSize.rawValue,
+            style.titleWeight.rawValue,
+            String(style.symbolIcons),
+        ]
+        return TvStreamCard(
+            stream: stream,
+            presentation: TvStreamCardPresentation(stream: stream, badgeSettings: badges),
+            style: style,
+            previewFocused: index == 0,
+            externalFocus: $focus,
+            action: {}
+        )
+        .id(cardIDParts.joined(separator: "-"))
     }
 
     /// In place of the title's backdrop: a warm, dark gradient under the same dimming.
@@ -16288,5 +16298,11 @@ enum DetailsCreditLine {
         case (.writer, true):
             return L10n.format("details_credit_writers", fallback: "Writers: %@", list)
         }
+    }
+}
+
+fileprivate extension View {
+    func applyDetailsModifierBlock<V: View>(@ViewBuilder _ transform: (Self) -> V) -> V {
+        transform(self)
     }
 }
