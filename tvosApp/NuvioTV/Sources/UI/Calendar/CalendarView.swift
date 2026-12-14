@@ -569,7 +569,7 @@ struct CalendarView: View {
     @AppStorage(SettingsKey.calendarTvmazeTimes) private var tvmazeTimes = CalendarOptions.defaultTvmazeTimes
     @AppStorage(SettingsKey.calendarAniList) private var aniListCalendar = CalendarOptions.defaultAniList
     @AppStorage(SettingsKey.calendarAniListPlanning) private var aniListPlanning = CalendarOptions.defaultAniListPlanning
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
 
     private var accent: Color { SettingsAccent.color(for: theme) }
     private var filter: CalendarFilter { CalendarFilter(stored: filterRaw) }

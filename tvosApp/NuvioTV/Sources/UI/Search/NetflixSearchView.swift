@@ -135,7 +135,7 @@ struct NetflixSearchView: View {
     @AppStorage(SettingsKey.hideUnreleased) private var hideUnreleased = false
 
     @AppStorage("nuvio.keyboard.detectedLayout") private var detectedKeyboardMode: TVOSKeyboardLayoutMode = .linear
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
 
     init(
         viewModel: NetflixSearchViewModel,

@@ -19,7 +19,7 @@ struct CardAppearance: Equatable {
     var focusHighlighter = false
     var amoled = false
     var amoledSurfaces = false
-    var focusedPosterBackdropEnabled = true
+    var focusedPosterBackdropEnabled = false
     var continueWatchingLabels = CardLabelVisibility.always.rawValue
     var continueWatchingBlurNextUp = false
     var blurUnwatchedEpisodes = false
@@ -84,7 +84,7 @@ struct CardAppearanceProvider: ViewModifier {
     @AppStorage(SettingsKey.focusHighlighter) private var focusHighlighter = false
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.amoledSurfaces) private var amoledSurfaces = false
-    @AppStorage(SettingsKey.focusedPosterBackdropEnabled) private var focusedPosterBackdropEnabled = true
+    @AppStorage(SettingsKey.focusedPosterBackdropEnabled) private var focusedPosterBackdropEnabled = false
     @AppStorage(SettingsKey.continueWatchingLabels) private var continueWatchingLabels = CardLabelVisibility.always.rawValue
     @AppStorage(SettingsKey.continueWatchingBlurNextUp) private var continueWatchingBlurNextUp = false
     @AppStorage(SettingsKey.blurUnwatchedEpisodes) private var blurUnwatchedEpisodes = false

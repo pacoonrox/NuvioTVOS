@@ -5749,7 +5749,7 @@ private struct TVMainTabSettings: Equatable {
             discoverLocation: defaults.string(forKey: SettingsKey.discoverLocation) ?? "Search",
             showCalendarTab: defaults.object(forKey: SettingsKey.showCalendarTab) as? Bool ?? true,
             showSurpriseMeTab: defaults.object(forKey: SettingsKey.showSurpriseMeTab) as? Bool ?? false,
-            useTopNavigation: defaults.object(forKey: SettingsKey.useTopNavigation) as? Bool ?? false,
+            useTopNavigation: defaults.object(forKey: SettingsKey.useTopNavigation) as? Bool ?? true,
             useNuvioRail: defaults.object(forKey: SettingsKey.useNuvioRail) as? Bool ?? false,
             doubleBackToExit: defaults.object(forKey: SettingsKey.doubleBackToExit) as? Bool ?? false,
             showWatchPartyTab: defaults.object(forKey: SettingsKey.showWatchPartyTab) as? Bool ?? true,
@@ -5784,7 +5784,7 @@ private struct TVMainTabSettingsObserver: View {
     @AppStorage(SettingsKey.discoverLocation) private var discoverLocation = "Search"
     @AppStorage(SettingsKey.showCalendarTab) private var showCalendarTab = true
     @AppStorage(SettingsKey.showSurpriseMeTab) private var showSurpriseMeTab = false
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @AppStorage(SettingsKey.useNuvioRail) private var useNuvioRail = false
     @AppStorage(SettingsKey.doubleBackToExit) private var doubleBackToExit = false
     @AppStorage(SettingsKey.showWatchPartyTab) private var showWatchPartyTab = true
@@ -8049,10 +8049,10 @@ private struct TVHomeSettingsSnapshot: Equatable {
             profileID: profileID,
             amoled: bool(SettingsKey.amoled, false),
             bodyColor: string(SettingsKey.bodyColor, SettingsBackground.charcoal.rawValue),
-            homeCalendarToday: bool(SettingsKey.homeCalendarToday, true),
+            homeCalendarToday: bool(SettingsKey.homeCalendarToday, false),
             heroEnabled: bool(SettingsKey.heroEnabled, true),
             fullscreenHeroBackdrop: bool(SettingsKey.fullscreenHeroBackdrop, true),
-            focusedPosterBackdropEnabled: bool(SettingsKey.focusedPosterBackdropEnabled, true),
+            focusedPosterBackdropEnabled: bool(SettingsKey.focusedPosterBackdropEnabled, false),
             focusedPosterBackdropDelay: defaults.object(forKey: SettingsKey.focusedPosterBackdropDelay) as? Int ?? 3,
             fastNavigation: bool(SettingsKey.fastNavigation, false),
             hideUnreleased: bool(SettingsKey.hideUnreleased, false),
@@ -8063,14 +8063,14 @@ private struct TVHomeSettingsSnapshot: Equatable {
             showUnairedNextUp: bool(SettingsKey.showUnairedNextUp, true),
             smoothFocus: bool(SettingsKey.smoothFocus, true),
             homeLayout: string(SettingsKey.homeLayout, "Modern"),
-            useTopNavigation: bool(SettingsKey.useTopNavigation, false),
+            useTopNavigation: bool(SettingsKey.useTopNavigation, true),
             gridRows: defaults.object(forKey: SettingsKey.gridRows) as? Int ?? TVHomeGridLayout.defaultRows,
             gridItemsPerRow: defaults.object(forKey: SettingsKey.gridItemsPerRow) as? Int ?? TVHomeGridLayout.defaultItemsPerRow,
             heroCatalogsData: defaults.data(forKey: SettingsKey.heroCatalogs) ?? Data(),
             posterLabels: bool(SettingsKey.posterLabels, false),
-            catalogAddonNames: bool(SettingsKey.catalogAddonNames, true),
+            catalogAddonNames: bool(SettingsKey.catalogAddonNames, false),
             landscapePosters: bool(SettingsKey.landscapePosters, false),
-            continueWatchingLandscape: bool(SettingsKey.continueWatchingLandscape, false),
+            continueWatchingLandscape: bool(SettingsKey.continueWatchingLandscape, true),
             tmdbEnabled: bool(SettingsKey.tmdbEnabled, false),
             tmdbLanguage: string(SettingsKey.tmdbLanguage, "en"),
             tmdbFollowAppLanguage: bool(SettingsKey.tmdbFollowAppLanguage, true),
@@ -8103,10 +8103,10 @@ private struct TVHomeSettingsObserver: View {
     let onChange: (TVHomeSettingsSnapshot) -> Void
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
-    @AppStorage(SettingsKey.homeCalendarToday) private var homeCalendarToday = true
+    @AppStorage(SettingsKey.homeCalendarToday) private var homeCalendarToday = false
     @AppStorage(SettingsKey.heroEnabled) private var heroEnabled = true
     @AppStorage(SettingsKey.fullscreenHeroBackdrop) private var fullscreenHeroBackdrop = true
-    @AppStorage(SettingsKey.focusedPosterBackdropEnabled) private var focusedPosterBackdropEnabled = true
+    @AppStorage(SettingsKey.focusedPosterBackdropEnabled) private var focusedPosterBackdropEnabled = false
     @AppStorage(SettingsKey.focusedPosterBackdropDelay) private var focusedPosterBackdropDelay = 3
     @AppStorage(SettingsKey.fastNavigation) private var fastNavigation = false
     @AppStorage(SettingsKey.hideUnreleased) private var hideUnreleased = false
@@ -8117,14 +8117,14 @@ private struct TVHomeSettingsObserver: View {
     @AppStorage(SettingsKey.showUnairedNextUp) private var showUnairedNextUp = true
     @AppStorage(SettingsKey.smoothFocus) private var smoothFocus = true
     @AppStorage(SettingsKey.homeLayout) private var homeLayout = "Modern"
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @AppStorage(SettingsKey.gridRows) private var gridRows = TVHomeGridLayout.defaultRows
     @AppStorage(SettingsKey.gridItemsPerRow) private var gridItemsPerRow = TVHomeGridLayout.defaultItemsPerRow
     @AppStorage(SettingsKey.heroCatalogs) private var heroCatalogsData = Data()
     @AppStorage(SettingsKey.posterLabels) private var posterLabels = false
-    @AppStorage(SettingsKey.catalogAddonNames) private var catalogAddonNames = true
+    @AppStorage(SettingsKey.catalogAddonNames) private var catalogAddonNames = false
     @AppStorage(SettingsKey.landscapePosters) private var landscapePosters = false
-    @AppStorage(SettingsKey.continueWatchingLandscape) private var continueWatchingLandscape = false
+    @AppStorage(SettingsKey.continueWatchingLandscape) private var continueWatchingLandscape = true
     @AppStorage(SettingsKey.tmdbEnabled) private var tmdbEnabled = false
     @AppStorage(SettingsKey.tmdbLanguage) private var tmdbLanguage = "en"
     @AppStorage(SettingsKey.tmdbFollowAppLanguage) private var tmdbFollowAppLanguage = true

@@ -36,7 +36,7 @@ struct WatchPartyLobbyView: View {
     @FocusState private var accountGateFocused: Bool
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
 
     var body: some View {
         ScrollView(.vertical) {

@@ -807,7 +807,7 @@ struct TVCatalogRow: View {
     @AppStorage(SettingsKey.focusHighlighter) private var focusHighlighter = false
     @AppStorage(SettingsKey.fastNavigation) private var fastNavigation = false
     @AppStorage(SettingsKey.landscapePosters) private var landscapePosters = false
-    @AppStorage(SettingsKey.continueWatchingLandscape) private var continueWatchingLandscape = false
+    @AppStorage(SettingsKey.continueWatchingLandscape) private var continueWatchingLandscape = true
     @Environment(\.cardAppearance) private var cardAppearance
     private var cardSizeScale: CGFloat { cardAppearance.sizeScale }
     /// The row's UIKit scroll view, which the row moves itself.

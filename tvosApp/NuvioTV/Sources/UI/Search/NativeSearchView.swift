@@ -251,7 +251,7 @@ struct NativeSearchView: View {
     var onLongPress: ((NuvioMeta) -> Void)? = nil
 
     @AppStorage("nuvio.keyboard.detectedLayout") private var detectedKeyboardMode: TVOSKeyboardLayoutMode = .linear
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @Environment(\.cardAppearance) private var cardAppearance
 
     @FocusState private var focusedResultID: String?
@@ -1338,7 +1338,7 @@ struct NativeSearchKeyboardHost: View {
 /// Dedicated `.searchable` host for tvOS Grid keyboard (multi-row vertical layout).
 /// Fixed width on the left with full vertical height to show all rows (a-f, g-l, m-r, s-x, y-z, space/clear).
 struct NativeSearchGridKeyboardHost: View {
-    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = true
     @Binding var text: String
     let prompt: String
     let isDisabled: Bool
